@@ -46,7 +46,11 @@ mockIPC(
 );
 
 const { readDraft } = await import("./drafts");
-const { useBuilderStore } = await import("./store");
+// The store reads its saved prefs once, on import. Another test file may have
+// loaded it already, so the query asks for a fresh copy that sees this launch.
+const { useBuilderStore } = (await import(
+  `./store?${"unsaved-chat"}`
+)) as typeof import("./store");
 
 afterEach(() => {
   clearMocks();
