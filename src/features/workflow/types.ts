@@ -117,6 +117,11 @@ export type AgentNodeData = {
    * model is unavailable (usage limit, overload, or unknown model).
    */
   fallbackModel?: string | null;
+  /**
+   * Provider reasoning level (Codex CLI today). Absent or null uses the
+   * provider's own default for the selected model.
+   */
+  reasoningEffort?: string | null;
   /** Skills to invoke, e.g. `["tdd","review"]` → `/tdd /review …` */
   skillNames?: string[];
   /** @deprecated Prefer `skillNames`. Still read when loading older graphs. */
@@ -133,6 +138,7 @@ export function defaultAgentNodeData(
     harness: "cli",
     model,
     fallbackModel: null,
+    reasoningEffort: null,
     skillNames: [],
   };
 }

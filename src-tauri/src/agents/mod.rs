@@ -35,6 +35,7 @@ pub use usage::{list_provider_usage, AgentUsageSnapshot};
 pub const INVALID_AGENT_HARNESS: &str = "invalid_agent_harness";
 pub const INVALID_AGENT_ACCOUNT_REF: &str = "invalid_agent_account_ref";
 pub const INVALID_AGENT_MODEL: &str = "invalid_agent_model";
+pub const INVALID_AGENT_REASONING_EFFORT: &str = "invalid_agent_reasoning_effort";
 pub const NATIVE_RUNTIME_UNAVAILABLE: &str = "native_runtime_unavailable";
 
 const MAX_ACCOUNT_REF_CHARS: usize = 128;
@@ -180,6 +181,9 @@ pub struct AgentRequest {
     pub skill_names: Vec<String>,
     #[serde(default)]
     pub working_directory: Option<String>,
+    /// Reasoning level for providers that expose one (Codex CLI today).
+    #[serde(default)]
+    pub reasoning_effort: Option<String>,
     #[serde(default)]
     pub extra: serde_json::Value,
 }
@@ -511,6 +515,8 @@ pub enum AgentError {
     InvalidRequestMetadata,
     #[error("{INVALID_AGENT_MODEL}")]
     InvalidModel,
+    #[error("{INVALID_AGENT_REASONING_EFFORT}")]
+    InvalidReasoningEffort,
     #[error("{NATIVE_RUNTIME_UNAVAILABLE}")]
     NativeRuntimeUnavailable,
     #[error("{0}")]
@@ -711,6 +717,7 @@ mod harness_tests {
                 skill_name: None,
                 skill_names: vec![],
                 working_directory: None,
+                reasoning_effort: None,
                 extra: Value::Null,
             },
             AgentRunHooks {

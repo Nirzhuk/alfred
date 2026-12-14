@@ -1,0 +1,20 @@
+/* Sits on React Flow's background layer. That class paints an opaque default
+   fill, which would hide the dot grid underneath. */
+.canvas-effects.react-flow__background {
+  background-color: transparent;
+}
+
+/* Hide the real dots under the pointer; CanvasEffects redraws them pushed
+   outward. Position and radius come from the component. */
+.react-flow.has-dot-lean svg.react-flow__background {
+  -webkit-mask-image: radial-gradient(
+    circle var(--dot-lean-radius) at var(--dot-lean-x) var(--dot-lean-y),
+    transparent 99%,
+    black 100%
+  );
+  mask-image: radial-gradient(
+    circle var(--dot-lean-radius) at var(--dot-lean-x) var(--dot-lean-y),
+    transparent 99%,
+    black 100%
+  );
+}

@@ -13,6 +13,8 @@ import {
   modelIdForFastToggle,
   modelOptionForValue,
   modelsForProvider,
+  reconcileReasoningEffort,
+  reasoningEffortsFor,
   selectionForAgentTarget,
   supportsFastToggle,
   type ModelOption,
@@ -197,6 +199,7 @@ export function NodeSettingsModal({ nodeId, onClose }: Props) {
             accountRef={node.data.accountRef}
             model={node.data.model}
             fallbackModel={node.data.fallbackModel}
+            reasoningEffort={node.data.reasoningEffort}
             skillNames={agentSkillNames(node.data)}
             skills={skills}
             providerModels={providerModels}
@@ -585,6 +588,7 @@ type AgentSettingsProps = {
   accountRef: string | null | undefined;
   model: string | null | undefined;
   fallbackModel: string | null | undefined;
+  reasoningEffort: string | null | undefined;
   skillNames: string[];
   skills: Skill[];
   providerModels: ProviderModels[];
@@ -595,18 +599,20 @@ type AgentSettingsProps = {
     accountRef?: string | null;
     model?: string | null;
     fallbackModel?: string | null;
+    reasoningEffort?: string | null;
     skillNames?: string[];
     skillName?: null;
   }) => void;
   onRefreshModels: () => void;
 };
 
-function AgentSettings({
+export function AgentSettings({
   provider,
   harness,
   accountRef,
   model,
   fallbackModel,
+  reasoningEffort,
   skillNames,
   skills,
   providerModels,
@@ -636,6 +642,19 @@ function AgentSettings({
   const showCustomModel = savedModelIsCustom || customModelSelected;
   const showFastToggle = !showCustomModel && supportsFastToggle(selectedOption);
   const fastEnabled = showFastToggle && isFastModel(selectedOption, selectedModel);
+  const effortOptions = reasoningEffortsFor(selectedOption);
+  const savedEffort = reasoningEffort?.trim() || null;
+  const showEffort =
+    provider === "codex" && harness === "cli" && effortOptions.length > 0;
+  const staleEffort =
+    showEffort &&
+    savedEffort &&
+    !effortOptions.some((option) => option.id === savedEffort)
+      ? savedEffort
+      : null;
+  const defaultEffortLabel = effortOptions.find(
+    (option) => option.id === selectedOption?.defaultReasoningEffort,
+  )?.label;
   const fallbackValue = fallbackModel?.trim() || null;
   const fallbackOption = fallbackValue
     ? modelOptionForValue(catalog, fallbackValue)
@@ -680,6 +699,7 @@ function AgentSettings({
                   selectedModel,
                 ),
                 fallbackModel: null,
+                reasoningEffort: null,
               });
             }}
           >
@@ -715,6 +735,7 @@ function AgentSettings({
                   selectedModel,
                 ),
                 fallbackModel: null,
+                reasoningEffort: null,
               });
             }}
           >
@@ -759,7 +780,14 @@ function AgentSettings({
                     setCustomModelSelected(false);
                     setCustomModelDraft("");
                     setModelMenuOpen(false);
-                    onUpdate({ model: option.baseId ?? option.id });
+                    const nextModel = option.baseId ?? option.id;
+                    onUpdate({
+                      model: nextModel,
+                      reasoningEffort: reconcileReasoningEffort(
+                        modelOptionForValue(catalog, nextModel) ?? option,
+                        reasoningEffort,
+                      ),
+                    });
                   }}
                   onSelectCustom={() => {
                     setCustomModelSelected(true);
@@ -767,6 +795,7 @@ function AgentSettings({
                       savedModelIsCustom ? selectedModel : "",
                     );
                     setModelMenuOpen(false);
+                    onUpdate({ reasoningEffort: null });
                   }}
                 />
               </DropdownMenuContent>
@@ -801,6 +830,50 @@ function AgentSettings({
           Refresh
         </button>
       </div>
+
+      {showEffort ? (
+        <div className="agent-effort-controls">
+          <label className="field agent-effort-field">
+            <span>Effort</span>
+            <SelectControl
+              aria-label="Select reasoning effort"
+              value={savedEffort ?? ""}
+              onChange={(event) =>
+                onUpdate({
+                  reasoningEffort: event.currentTarget.value || null,
+                })
+              }
+            >
+              <option value="">
+                {defaultEffortLabel
+                  ? `Default (${defaultEffortLabel})`
+                  : "Default"}
+              </option>
+              {effortOptions.map((option) => (
+                <option
+                  key={option.id}
+                  value={option.id}
+                  title={option.description || undefined}
+                >
+                  {option.label}
+                </option>
+              ))}
+              {staleEffort ? (
+                <option value={staleEffort}>
+                  {staleEffort} (unsupported)
+                </option>
+              ) : null}
+            </SelectControl>
+          </label>
+          <p className="hint agent-effort-hint">
+            {effortOptions.find((option) => option.id === savedEffort)
+              ?.description ??
+              (defaultEffortLabel
+                ? `Codex default for this model is ${defaultEffortLabel}.`
+                : "Uses the level Codex has configured for this model.")}
+          </p>
+        </div>
+      ) : null}
 
       <div className="agent-fallback-controls">
         <div className="field model-select-field">

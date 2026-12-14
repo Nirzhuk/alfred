@@ -19,6 +19,12 @@ describe("formatScheduleLabel", () => {
     expect(formatScheduleLabel("0 */15 * * * *")).toBe("every 15 min");
   });
 
+  test("formats named weekdays like their numeric equivalents", () => {
+    expect(formatScheduleLabel("0 0 9 * * SUN")).toBe("09:00 Sundays");
+    expect(formatScheduleLabel("0 0 9 * * MON-FRI")).toBe("09:00 weekdays");
+    expect(formatScheduleLabel("0 30 14 * * sat")).toBe("14:30 Saturdays");
+  });
+
   test("uses the actual local next-run time instead of the UTC cron hour", () => {
     expect(
       formatScheduleLabel(
@@ -55,6 +61,10 @@ describe("describeScheduleUtc", () => {
     expect(describeScheduleUtc("0 0 7 * * *")).toBe("Every day at 07:00 UTC");
     expect(describeScheduleUtc("0 0 7 * * 1-5")).toBe("Weekdays at 07:00 UTC");
     expect(describeScheduleUtc("0 0 7 * * 1")).toBe("Mondays at 07:00 UTC");
+    expect(describeScheduleUtc("0 0 7 * * SUN")).toBe("Sundays at 07:00 UTC");
+    expect(describeScheduleUtc("0 0 7 * * MON-FRI")).toBe(
+      "Weekdays at 07:00 UTC",
+    );
   });
 
   test("returns null rather than guessing at anything else", () => {
@@ -95,12 +105,18 @@ describe("formatScheduleLabel timezone honesty", () => {
     expect(
       formatScheduleLabel("0 0 9 * * 1-5", "2026-08-24T09:00:00Z", "Etc/GMT+12"),
     ).toBe("09:00 weekdays (UTC)");
+    expect(
+      formatScheduleLabel("0 0 9 * * SUN", "2026-08-23T09:00:00Z", "Etc/GMT+12"),
+    ).toBe("09:00 Sundays (UTC)");
   });
 
   test("uses the local clock when the instant agrees with the stored day set", () => {
     expect(
       formatScheduleLabel("0 0 9 * * 1-5", "2026-08-24T09:00:00Z", "Europe/Madrid"),
     ).toBe("11:00 weekdays");
+    expect(
+      formatScheduleLabel("0 0 9 * * SUN", "2026-08-23T09:00:00Z", "Europe/Madrid"),
+    ).toBe("11:00 Sundays");
   });
 });
 

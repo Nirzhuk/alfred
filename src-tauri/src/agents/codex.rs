@@ -14,6 +14,35 @@ use std::time::Duration;
 /// The installed `codex exec --help` is the local authority for its JSONL mode.
 pub struct CodexAdapter;
 
+/// `codex exec` has no `--effort` flag; reasoning effort is the
+/// `model_reasoning_effort` config value. Keep it a separate, quoted argument
+/// and fall back through the same argument shapes as before.
+fn exec_attempts(model: &str, prompt: &str, reasoning_effort: Option<&str>) -> Vec<Vec<String>> {
+    let config: Vec<String> = reasoning_effort
+        .filter(|effort| models::valid_reasoning_effort(effort))
+        .map(|effort| {
+            vec![
+                "-c".to_string(),
+                format!("model_reasoning_effort=\"{effort}\""),
+            ]
+        })
+        .unwrap_or_default();
+    let exec = || {
+        let mut args = vec!["exec".to_string()];
+        args.extend(config.iter().cloned());
+        args
+    };
+    let mut json = exec();
+    json.extend(["--json", "--model", model, "--full-auto", prompt].map(str::to_string));
+    let mut full_auto = exec();
+    full_auto.extend(["--model", model, "--full-auto", prompt].map(str::to_string));
+    let mut plain = exec();
+    plain.extend(["--model", model, prompt].map(str::to_string));
+    let mut legacy = config.clone();
+    legacy.extend(["--model", model, "-q", prompt].map(str::to_string));
+    vec![json, full_auto, plain, legacy]
+}
+
 impl AgentAdapter for CodexAdapter {
     fn provider(&self) -> AgentProvider {
         AgentProvider::Codex
@@ -33,30 +62,7 @@ impl AgentAdapter for CodexAdapter {
         let prompt = request.effective_prompt();
         let model = request.effective_model(self.provider());
         let cwd = cwd_from_request(&request.working_directory);
-        let attempts: Vec<Vec<String>> = vec![
-            vec![
-                "exec".into(),
-                "--json".into(),
-                "--model".into(),
-                model.clone(),
-                "--full-auto".into(),
-                prompt.clone(),
-            ],
-            vec![
-                "exec".into(),
-                "--model".into(),
-                model.clone(),
-                "--full-auto".into(),
-                prompt.clone(),
-            ],
-            vec![
-                "exec".into(),
-                "--model".into(),
-                model.clone(),
-                prompt.clone(),
-            ],
-            vec!["--model".into(), model.clone(), "-q".into(), prompt],
-        ];
+        let attempts = exec_attempts(&model, &prompt, request.reasoning_effort.as_deref());
 
         let mut last_err = String::new();
         for args in attempts.into_iter().map(models::omit_cli_default_model) {
@@ -348,6 +354,33 @@ fn parse_json_output(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reasoning_effort_is_a_quoted_config_argument_on_every_attempt() {
+        let attempts = exec_attempts("gpt-x", "do it", Some("xhigh"));
+        assert_eq!(attempts.len(), 4);
+        for args in &attempts[..3] {
+            assert_eq!(args[0], "exec");
+            assert_eq!(args[1], "-c");
+            assert_eq!(args[2], "model_reasoning_effort=\"xhigh\"");
+        }
+        assert_eq!(attempts[3][0], "-c");
+        assert_eq!(attempts[3][1], "model_reasoning_effort=\"xhigh\"");
+        assert_eq!(
+            attempts[0]
+                .iter()
+                .filter(|arg| arg.as_str() == "-c")
+                .count(),
+            1
+        );
+
+        assert!(!exec_attempts("gpt-x", "do it", None)[0]
+            .iter()
+            .any(|arg| arg == "-c" || arg.contains("model_reasoning_effort")));
+        assert!(!exec_attempts("gpt-x", "do it", Some("bad effort"))[0]
+            .iter()
+            .any(|arg| arg.contains("model_reasoning_effort")));
+    }
 
     /// Activity ids are hashed at the boundary, so a provider id never
     /// reaches a run event verbatim.

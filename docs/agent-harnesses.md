@@ -15,6 +15,23 @@ Workflows saved before the harness selector existed have no `harness` field.
 Alfred reads those workflows as `cli`, so they continue through the same local
 adapter. Newly created agent steps save `harness: "cli"` explicitly.
 
+## Codex reasoning effort
+
+Codex exposes reasoning levels per model. The agent settings read those levels
+from Codex's own catalog (`codex debug models`, else
+`~/.codex/models_cache.json`) and offer an **Effort** selector next to the
+model. Leaving it at **Default** sends no override, so Codex keeps the model's
+configured default.
+
+A chosen level is persisted as `reasoningEffort` on the agent node and passed to
+`codex exec` as the quoted config value
+`-c model_reasoning_effort="<level>"`. Alfred does not invent levels and hides
+the selector when the catalog reports none. Switching models keeps the level
+only while the new model accepts it; switching provider or harness clears it.
+The one retry on the fallback model drops the level and uses that model's own
+default, so a level the primary accepts cannot fail the fallback. Other
+providers ignore the field.
+
 ## Alfred
 
 The `alfred` harness is the boundary for future Alfred-managed provider

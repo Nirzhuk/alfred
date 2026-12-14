@@ -4,8 +4,11 @@ import {
   modelIdForFastToggle,
   modelOptionForValue,
   modelsForProvider,
+  reasoningEffortsFor,
+  reconcileReasoningEffort,
   selectionForAgentTarget,
   supportsFastToggle,
+  supportsReasoningEffort,
   type ModelOption,
   type ProviderModels,
 } from "./models";
@@ -133,5 +136,45 @@ describe("agent harness model boundaries", () => {
       model: pairedModel.id,
       accountRef: null,
     });
+  });
+});
+
+describe("reasoning effort picker state", () => {
+  const effortModel: ModelOption = {
+    id: "gpt-6.1-terra",
+    label: "GPT-6.1 Terra",
+    description: "",
+    reasoningEfforts: [
+      { id: "low", label: "Low", description: "Fast responses" },
+      { id: "medium", label: "Medium", description: "Balanced" },
+      { id: "xhigh", label: "Extra high", description: "Deep" },
+    ],
+    defaultReasoningEffort: "medium",
+  };
+
+  test("reads the provider's order and default", () => {
+    expect(reasoningEffortsFor(effortModel).map((item) => item.id)).toEqual([
+      "low",
+      "medium",
+      "xhigh",
+    ]);
+    expect(reasoningEffortsFor(undefined)).toEqual([]);
+    expect(effortModel.defaultReasoningEffort).toBe("medium");
+  });
+
+  test("keeps a saved level only while the model accepts it", () => {
+    expect(reconcileReasoningEffort(effortModel, " xhigh ")).toBe("xhigh");
+    expect(reconcileReasoningEffort(effortModel, "ultra")).toBeNull();
+    expect(reconcileReasoningEffort(effortModel, "")).toBeNull();
+    expect(reconcileReasoningEffort(effortModel, null)).toBeNull();
+    expect(
+      reconcileReasoningEffort({ ...effortModel, reasoningEfforts: [] }, "low"),
+    ).toBeNull();
+  });
+
+  test("reports support without accepting unknown levels", () => {
+    expect(supportsReasoningEffort(effortModel, "high")).toBe(false);
+    expect(supportsReasoningEffort(effortModel, "low")).toBe(true);
+    expect(supportsReasoningEffort(undefined, "low")).toBe(false);
   });
 });

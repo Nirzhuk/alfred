@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Alfred Supporter licence | Alfred</title>
+    <meta name="description" content="One payment turns on schedules, file triggers and webhooks in official Alfred builds. The licence never expires, and it keeps the open source app free for everyone." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="Alfred Supporter licence" />
+    <meta property="og:description" content="Let Alfred start the work. Keep it free for everyone." />
+    <meta property="og:image" content="/assets/brand/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="/assets/brand/icon.png" />
+    <link rel="apple-touch-icon" href="/assets/brand/icon.png" />
+    <script>
+      (function () {
+        var pref = "system";
+        try { pref = localStorage.getItem("alfred:theme") || "system"; } catch (e) {}
+        var dark = pref === "dark" || (pref !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      })();
+    </script>
+    <link rel="stylesheet" href="/styles/tokens.css" />
+    <link rel="stylesheet" href="/styles/landing.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript>
+      <main class="container hero">
+        <h1 class="heading-3">Alfred Supporter licence</h1>
+        <p class="body-3 muted">One payment turns on schedules, file triggers and webhooks in official builds. Turn on JavaScript to see the full page, or go <a href="/">back to the home page</a>.</p>
+      </main>
+    </noscript>
+    <script type="module" src="/src/supporter/main.tsx"></script>
+  </body>
+</html>

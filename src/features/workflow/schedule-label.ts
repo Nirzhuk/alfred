@@ -19,6 +19,16 @@ const WEEKDAY_INDEX: Record<string, number> = {
   Sat: 6,
 };
 
+const WEEKDAY_VALUE: Record<string, number> = {
+  SUN: 0,
+  MON: 1,
+  TUE: 2,
+  WED: 3,
+  THU: 4,
+  FRI: 5,
+  SAT: 6,
+};
+
 const SIMPLE_FIELD = /^(?:\*|\*\/\d+|\d+(?:-\d+)?(?:,\d+(?:-\d+)?)*)$/;
 
 function clockTime(hour: string, minute: string): string | null {
@@ -54,12 +64,40 @@ function instantInZone(
   return { time: `${hour}:${minute}`, weekday: WEEKDAY_INDEX[weekday] ?? 0 };
 }
 
-/** Whether a UTC day-of-week field covers the given weekday. */
-function dayOfWeekMatches(pattern: string, weekday: number): boolean {
-  if (pattern === "*") return true;
-  if (pattern === "1-5") return weekday >= 1 && weekday <= 5;
-  if (!/^\d+$/.test(pattern)) return false;
-  return Number(pattern) % 7 === weekday;
+/**
+ * A day-of-week token (name or number) as a JS weekday. Cron accepts both
+ * three-letter names and 0-7, where 7 is Sunday.
+ */
+function weekdayValue(token: string): number | null {
+  const named = WEEKDAY_VALUE[token.toUpperCase()];
+  if (named !== undefined) return named;
+  if (!/^\d+$/.test(token)) return null;
+  const value = Number(token);
+  return value <= 7 ? value % 7 : null;
+}
+
+/** Days a day-of-week field covers, or null when it is not a plain day set. */
+function weekdaysIn(pattern: string): Set<number> | null {
+  if (pattern === "*") return new Set([0, 1, 2, 3, 4, 5, 6]);
+  const days = new Set<number>();
+  for (const part of pattern.split(",")) {
+    const range = part.match(/^([A-Za-z]+|\d+)-([A-Za-z]+|\d+)$/);
+    if (range) {
+      const from = weekdayValue(range[1]);
+      const to = weekdayValue(range[2]);
+      if (from == null || to == null || from > to) return null;
+      for (let day = from; day <= to; day++) days.add(day);
+      continue;
+    }
+    const day = weekdayValue(part);
+    if (day == null) return null;
+    days.add(day);
+  }
+  return days;
+}
+
+function isWeekdays(days: Set<number>): boolean {
+  return days.size === 5 && [1, 2, 3, 4, 5].every((day) => days.has(day));
 }
 
 /** IANA zone of the viewer, or `local` when the environment cannot name it. */
@@ -89,21 +127,24 @@ export function formatScheduleLabel(
   }
 
   if (dayOfMonth !== "*" || month !== "*") return cron;
+  const days = weekdaysIn(dayOfWeek);
+  if (!days) return cron;
   const instant = instantInZone(nextRunAt, timeZone);
   // The day set is stored in UTC. Pairing it with a clock read from the fire
   // instant is only honest while that instant also lands on one of those days
   // locally; otherwise describe the stored UTC basis and say so.
-  const localClockIsValid = Boolean(
-    instant && dayOfWeekMatches(dayOfWeek, instant.weekday),
-  );
+  const localClockIsValid = Boolean(instant && days.has(instant.weekday));
   const time = localClockIsValid ? instant!.time : clockTime(hour, minute);
   if (!time) return cron;
   // Without a fire instant the compact label already describes the stored UTC
   // basis; with one, it says so whenever the local day disagrees with it.
   const zone = instant && !localClockIsValid ? " (UTC)" : "";
-  if (dayOfWeek === "*") return `${time} daily${zone}`;
-  if (dayOfWeek === "1-5") return `${time} weekdays${zone}`;
-  if (WEEKDAYS[dayOfWeek]) return `${time} ${WEEKDAYS[dayOfWeek]}${zone}`;
+  if (days.size === 7) return `${time} daily${zone}`;
+  if (isWeekdays(days)) return `${time} weekdays${zone}`;
+  if (days.size === 1) {
+    const [day] = days;
+    return `${time} ${WEEKDAYS[String(day)] ?? cron}${zone}`;
+  }
   return cron;
 }
 
@@ -129,9 +170,14 @@ export function describeScheduleUtc(cron: string): string | null {
 
   const time = clockTime(hour, minute);
   if (!time) return null;
-  if (dayOfWeek === "*") return `Every day at ${time} UTC`;
-  if (dayOfWeek === "1-5") return `Weekdays at ${time} UTC`;
-  if (WEEKDAYS[dayOfWeek]) return `${WEEKDAYS[dayOfWeek]} at ${time} UTC`;
+  const days = weekdaysIn(dayOfWeek);
+  if (!days) return null;
+  if (days.size === 7) return `Every day at ${time} UTC`;
+  if (isWeekdays(days)) return `Weekdays at ${time} UTC`;
+  if (days.size === 1) {
+    const [day] = days;
+    return `${WEEKDAYS[String(day)] ?? cron} at ${time} UTC`;
+  }
   return null;
 }
 

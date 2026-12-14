@@ -278,6 +278,12 @@ export function normalizeNodes(nodes: WorkflowNode[]): WorkflowNode[] {
           : raw.fallbackModel === null
             ? null
             : undefined,
+      reasoningEffort:
+        typeof raw.reasoningEffort === "string"
+          ? raw.reasoningEffort.trim() || null
+          : raw.reasoningEffort === null
+            ? null
+            : undefined,
       skillNames,
     };
     return { ...node, data: next };

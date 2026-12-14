@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef } from "react";
 import {
   BaseEdge,
   EdgeLabelRenderer,
@@ -9,6 +9,7 @@ import {
 } from "@xyflow/react";
 import { nodeAccentColor } from "../../node-colors";
 import { useWorkflowStore } from "../../store";
+import { useCanvasEffectsStore } from "../../../settings/canvas-effects";
 import {
   edgeConditionSummary,
   parseEdgeCondition,
@@ -58,6 +59,42 @@ function ConnectionGradient({
   );
 }
 
+/** One dot that runs down the edge when its target step starts. */
+function EdgePulse({ path }: { path: string }) {
+  const motion = useRef<SVGAnimateMotionElement>(null);
+  const fade = useRef<SVGAnimateElement>(null);
+  useEffect(() => {
+    // Inserted SMIL with a fixed begin would count from page load and be over.
+    motion.current?.beginElement();
+    fade.current?.beginElement();
+  }, []);
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  return (
+    <circle className="edge-pulse" r={4} opacity={0}>
+      <animateMotion
+        ref={motion}
+        begin="indefinite"
+        dur="700ms"
+        fill="freeze"
+        path={path}
+        keyPoints="0;1"
+        keyTimes="0;1"
+        calcMode="spline"
+        keySplines="0.22 1 0.36 1"
+      />
+      <animate
+        ref={fade}
+        attributeName="opacity"
+        begin="indefinite"
+        dur="700ms"
+        fill="freeze"
+        values="1;1;0"
+        keyTimes="0;0.8;1"
+      />
+    </circle>
+  );
+}
+
 export function GradientEdge({
   id,
   source,
@@ -89,6 +126,12 @@ export function GradientEdge({
   const targetSkipped = useWorkflowStore(
     (state) => state.stepStatuses[target] === "skipped",
   );
+  const pulse = useWorkflowStore(
+    (state) =>
+      state.activeRun?.status === "running" &&
+      state.stepStatuses[target] === "running",
+  );
+  const pulseOn = useCanvasEffectsStore((s) => s.effects.edgePulse);
   const edgeData = data as CanvasEdgeData | undefined;
   const condition = parseEdgeCondition(edgeData?.condition);
   const [path, labelX, labelY] = getBezierPath({
@@ -141,6 +184,7 @@ export function GradientEdge({
         labelBgPadding={labelBgPadding}
         labelBgBorderRadius={labelBgBorderRadius}
       />
+      {pulse && pulseOn ? <EdgePulse path={path} /> : null}
       {chipLabel ? (
         <EdgeLabelRenderer>
           <span

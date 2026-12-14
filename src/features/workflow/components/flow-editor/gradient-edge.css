@@ -37,3 +37,9 @@
   opacity: 0.6;
   border-style: dashed;
 }
+
+/* Canvas effect: the dot that runs into a step as it starts. */
+.edge-pulse {
+  fill: var(--accent);
+  pointer-events: none;
+}

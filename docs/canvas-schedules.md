@@ -18,9 +18,9 @@ hand behaves exactly as it did before.
 | Action | How |
 | --- | --- |
 | Add | **Add schedule** in the workflow toolbar |
-| Edit | Click the node, its pencil, or **Edit schedule** in the toolbar |
+| Edit | Click the node, or **Edit schedule** in the toolbar |
 | Turn on/off | The switch on the node |
-| Remove | The node's trash button, `Backspace` on a selected node, or the form's **Remove** |
+| Remove | `Backspace` on a selected node, or the form's **Remove** |
 
 The form is the same one the sidebar and the Schedules overview open: repeat,
 day, time, an optional cron expression, the policy for a time that passed while

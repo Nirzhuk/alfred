@@ -46,6 +46,7 @@ describe("agent harness graph migration", () => {
       harness: "cli",
       model: "default",
       fallbackModel: null,
+      reasoningEffort: null,
       skillNames: [],
     });
   });

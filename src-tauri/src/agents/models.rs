@@ -41,6 +41,23 @@ pub struct ModelOption {
     pub is_fast_variant: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub supports_fast_toggle: Option<bool>,
+    /// Reasoning levels this model accepts, in the provider's own order.
+    /// Empty when the provider exposes no such choice.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reasoning_efforts: Vec<ModelReasoningEffort>,
+    /// Level the provider uses when none is chosen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_reasoning_effort: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelReasoningEffort {
+    /// Value passed to the provider (Codex: `model_reasoning_effort`).
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub description: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -125,7 +142,57 @@ fn opt(
         fast_variant_id: None,
         is_fast_variant: None,
         supports_fast_toggle: None,
+        reasoning_efforts: Vec::new(),
+        default_reasoning_effort: None,
     }
+}
+
+/// Codex config values are TOML strings; keep them to a bounded lowercase
+/// token so a workflow cannot smuggle extra config syntax through the flag.
+pub fn valid_reasoning_effort(value: &str) -> bool {
+    let mut chars = value.chars();
+    matches!(chars.next(), Some(first) if first.is_ascii_lowercase())
+        && value.len() <= 24
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+}
+
+fn reasoning_effort_label(id: &str) -> String {
+    match id {
+        "none" => "None".into(),
+        "minimal" => "Minimal".into(),
+        "low" => "Low".into(),
+        "medium" => "Medium".into(),
+        "high" => "High".into(),
+        "xhigh" => "Extra high".into(),
+        "max" => "Max".into(),
+        "ultra" => "Ultra".into(),
+        other => {
+            let mut chars = other.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        }
+    }
+}
+
+/// Only Codex CLI exposes reasoning effort today. Other targets ignore the
+/// field instead of forwarding an unknown config key.
+pub fn resolve_reasoning_effort(
+    provider: AgentProvider,
+    harness: AgentHarness,
+    requested: Option<&str>,
+) -> Result<Option<String>, AgentError> {
+    if provider != AgentProvider::Codex || harness != AgentHarness::Cli {
+        return Ok(None);
+    }
+    let Some(effort) = requested.map(str::trim).filter(|value| !value.is_empty()) else {
+        return Ok(None);
+    };
+    if !valid_reasoning_effort(effort) {
+        return Err(AgentError::InvalidReasoningEffort);
+    }
+    Ok(Some(effort.to_owned()))
 }
 
 fn fast_base_id(id: &str) -> Option<&str> {
@@ -753,7 +820,22 @@ fn cli_default_model() -> ModelOption {
 /// Keep the "CLI default" entry first so a workflow can defer to whatever the
 /// user configured instead of pinning a model that may later be retired.
 fn cli_default_catalog(discovered: Vec<ModelOption>) -> ProviderModels {
-    let mut models = vec![cli_default_model()];
+    // The configured model is unknown until the CLI runs, so the default row
+    // offers every level any discovered model accepts. An explicit model row
+    // keeps only its own levels.
+    let mut default = cli_default_model();
+    for model in &discovered {
+        for effort in &model.reasoning_efforts {
+            if !default
+                .reasoning_efforts
+                .iter()
+                .any(|existing| existing.id == effort.id)
+            {
+                default.reasoning_efforts.push(effort.clone());
+            }
+        }
+    }
+    let mut models = vec![default];
     models.extend(discovered);
 
     ProviderModels {
@@ -832,7 +914,41 @@ fn parse_codex_models(raw: &str) -> Result<Vec<ModelOption>, String> {
             .and_then(|v| v.as_str())
             .unwrap_or(id)
             .to_string();
-        models.push(opt(id, label, description));
+        let reasoning_efforts: Vec<ModelReasoningEffort> = item
+            .get("supported_reasoning_levels")
+            .and_then(|v| v.as_array())
+            .map(|levels| {
+                levels
+                    .iter()
+                    .filter_map(|level| {
+                        let id = level.get("effort").and_then(|v| v.as_str())?.trim();
+                        if !valid_reasoning_effort(id) {
+                            return None;
+                        }
+                        let description = level
+                            .get("description")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string();
+                        Some(ModelReasoningEffort {
+                            id: id.to_string(),
+                            label: reasoning_effort_label(id),
+                            description,
+                        })
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let default_reasoning_effort = item
+            .get("default_reasoning_level")
+            .and_then(|v| v.as_str())
+            .map(str::trim)
+            .filter(|level| reasoning_efforts.iter().any(|effort| effort.id == *level))
+            .map(str::to_string);
+        let mut model = opt(id, label, description);
+        model.reasoning_efforts = reasoning_efforts;
+        model.default_reasoning_effort = default_reasoning_effort;
+        models.push(model);
     }
     Ok(models)
 }
@@ -1453,6 +1569,88 @@ mod pi_family_tests {
         let ids: Vec<_> = models.iter().map(|m| m.id.as_str()).collect();
         assert_eq!(ids, vec!["gpt-new", "no-visibility"]);
         assert!(parse_codex_models("nope").is_err());
+    }
+
+    #[test]
+    fn codex_catalog_exposes_reasoning_levels_and_default() {
+        let models = parse_codex_models(
+            r#"{"models":[
+                {"slug":"gpt-x","display_name":"GPT X","visibility":"list",
+                 "default_reasoning_level":"medium",
+                 "supported_reasoning_levels":[
+                    {"effort":"low","description":"Fast"},
+                    {"effort":"medium","description":"Balanced"},
+                    {"effort":"xhigh","description":"Deep"},
+                    {"effort":"Bad Level","description":"ignored"}
+                 ]}
+            ]}"#,
+        )
+        .expect("catalog");
+        let model = &models[0];
+        assert_eq!(model.default_reasoning_effort.as_deref(), Some("medium"));
+        let ids: Vec<_> = model
+            .reasoning_efforts
+            .iter()
+            .map(|effort| effort.id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["low", "medium", "xhigh"]);
+        assert_eq!(model.reasoning_efforts[2].label, "Extra high");
+        assert_eq!(model.reasoning_efforts[0].description, "Fast");
+    }
+
+    #[test]
+    fn cli_default_row_unions_reasoning_levels() {
+        let mut first = test_model("first");
+        first.reasoning_efforts = vec![ModelReasoningEffort {
+            id: "low".into(),
+            label: "Low".into(),
+            description: String::new(),
+        }];
+        let mut second = test_model("second");
+        second.reasoning_efforts = vec![
+            ModelReasoningEffort {
+                id: "low".into(),
+                label: "Low".into(),
+                description: String::new(),
+            },
+            ModelReasoningEffort {
+                id: "high".into(),
+                label: "High".into(),
+                description: String::new(),
+            },
+        ];
+        let catalog = cli_default_catalog(vec![first, second]);
+        let ids: Vec<_> = catalog.models[0]
+            .reasoning_efforts
+            .iter()
+            .map(|effort| effort.id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["low", "high"]);
+        assert_eq!(catalog.models[1].reasoning_efforts.len(), 1);
+    }
+
+    #[test]
+    fn reasoning_effort_is_codex_cli_only_and_bounded() {
+        assert_eq!(
+            resolve_reasoning_effort(AgentProvider::Codex, AgentHarness::Cli, Some(" high "))
+                .unwrap()
+                .as_deref(),
+            Some("high")
+        );
+        assert!(matches!(
+            resolve_reasoning_effort(AgentProvider::Codex, AgentHarness::Cli, Some("high\" x")),
+            Err(AgentError::InvalidReasoningEffort)
+        ));
+        assert_eq!(
+            resolve_reasoning_effort(AgentProvider::ClaudeCode, AgentHarness::Cli, Some("high"))
+                .unwrap(),
+            None
+        );
+        assert_eq!(
+            resolve_reasoning_effort(AgentProvider::Codex, AgentHarness::Alfred, Some("high"))
+                .unwrap(),
+            None
+        );
     }
 
     #[test]

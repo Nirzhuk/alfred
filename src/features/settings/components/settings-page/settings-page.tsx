@@ -49,11 +49,52 @@ import {
   useThemeStore,
   type ThemePreference,
 } from "../../theme";
+import { CANVAS_EFFECTS, useCanvasEffectsStore } from "../../canvas-effects";
 import { version as appVersion } from "../../../../../package.json";
 
 type Props = {
   activeSection: SettingsSectionId;
 };
+
+function CanvasEffectsSection() {
+  const effects = useCanvasEffectsStore((s) => s.effects);
+  const setEffect = useCanvasEffectsStore((s) => s.setEffect);
+  return (
+    <section
+      className="settings-section"
+      aria-labelledby="canvas-effects-settings-heading"
+    >
+      <h2 id="canvas-effects-settings-heading">Canvas effects</h2>
+      <div className="settings-card">
+        {CANVAS_EFFECTS.map((effect) => (
+          <div key={effect.id} className="settings-row settings-row-control">
+            <div>
+              <p className="settings-label">{effect.label}</p>
+              <p className="settings-value">{effect.description}</p>
+            </div>
+            <div className="settings-controls">
+              <button
+                type="button"
+                className={[
+                  "settings-toggle",
+                  effects[effect.id] ? "is-on" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
+                role="switch"
+                aria-checked={effects[effect.id]}
+                aria-label={effect.label}
+                onClick={() => setEffect(effect.id, !effects[effect.id])}
+              >
+                <span className="settings-toggle-knob" />
+              </button>
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 function NotificationSoundRow({
   label,
@@ -271,6 +312,7 @@ export function SettingsPage({ activeSection }: Props) {
 
       <div className="settings-page-body settings-page-panel">
         {activeSection === "general" ? (
+          <>
           <section
             className="settings-section"
             aria-labelledby="theme-settings-heading"
@@ -310,6 +352,8 @@ export function SettingsPage({ activeSection }: Props) {
               </div>
             </div>
           </section>
+          <CanvasEffectsSection />
+          </>
         ) : null}
 
         {activeSection === "connected-apps" ? <ConnectedAppsSettings /> : null}

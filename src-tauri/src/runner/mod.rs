@@ -725,6 +725,7 @@ fn safe_agent_error(error: &AgentError) -> &'static str {
         AgentError::InvalidAccountRef => crate::agents::INVALID_AGENT_ACCOUNT_REF,
         AgentError::InvalidRequestMetadata => "invalid_agent_request_metadata",
         AgentError::InvalidModel => crate::agents::INVALID_AGENT_MODEL,
+        AgentError::InvalidReasoningEffort => crate::agents::INVALID_AGENT_REASONING_EFFORT,
         AgentError::NativeRuntimeUnavailable => crate::agents::NATIVE_RUNTIME_UNAVAILABLE,
         AgentError::Message(_) if usage_limit_reached(error) => "agent_usage_limit_reached",
         AgentError::Message(_) => "agent_execution_failed",
@@ -2345,6 +2346,12 @@ fn execute_level_node(
                 } else {
                     None
                 };
+                let reasoning_effort = crate::agents::models::resolve_reasoning_effort(
+                    provider,
+                    harness,
+                    data.get("reasoningEffort").and_then(Value::as_str),
+                )
+                .map_err(|error| safe_agent_error(&error).to_owned())?;
                 let base_prompt = if context_prompt.is_empty() {
                     last_output.clone()
                 } else {
@@ -2370,6 +2377,10 @@ fn execute_level_node(
                 let model_label = resolved_model
                     .as_deref()
                     .map(|value| format!(" · `{value}`"))
+                    .unwrap_or_default();
+                let effort_label = reasoning_effort
+                    .as_deref()
+                    .map(|value| format!(" · {value} effort"))
                     .unwrap_or_default();
                 let fallback_metadata = fallback_model.as_ref().map(|fallback| {
                     SafeAgentRunMetadata::identity(provider, harness, Some(fallback))
@@ -2496,7 +2507,7 @@ fn execute_level_node(
                                 node_label: Some(label.clone()),
                                 status: Some("running".into()),
                                 message: format!(
-                                    "Running {} via {}{model_label}{}",
+                                    "Running {} via {}{model_label}{effort_label}{}",
                                     provider.label(),
                                     match harness {
                                         AgentHarness::Cli => "CLI",
@@ -2527,6 +2538,13 @@ fn execute_level_node(
                                 skill_name: None,
                                 skill_names: skill_names.clone(),
                                 working_directory: working_directory.clone(),
+                                // A fallback model may not accept the primary's
+                                // level, so the retry uses its own default.
+                                reasoning_effort: if model == resolved_model.as_deref() {
+                                    reasoning_effort.clone()
+                                } else {
+                                    None
+                                },
                                 extra: Value::Null,
                             };
                             let target = AgentExecutionTarget {

@@ -469,6 +469,10 @@ their unused markup, helpers, and field CSS.
 
 - The canvas uses a single 22px dot grid for placement. It moves and zooms with
   React Flow without adding graph-paper line guides behind the workflow.
+- Keep edit and delete actions out of node cards. Settings open from the node
+  gesture defined by the canvas; removal uses selection + `Backspace`/`Delete`
+  or the settings form. Nodes may carry controls for their own state, never a
+  compact action toolbar.
 - Pattern contrast stays subordinate to nodes and connections. It organizes
   the editing surface; it is never used as decoration on cards or pages.
 - Canvas zoom ranges from 25% to 100%. Initial framing and Fit canvas use the same

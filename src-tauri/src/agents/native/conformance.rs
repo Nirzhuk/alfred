@@ -630,6 +630,7 @@ fn alfred_resolves_skill_content_before_native_invocation() {
         skill_name: None,
         skill_names: vec!["demo".into()],
         working_directory: None,
+        reasoning_effort: None,
         extra: serde_json::Value::Null,
     };
     let descriptor = FakeNativeRuntime::new(AgentProvider::Codex).descriptor();
@@ -1059,6 +1060,7 @@ fn cancellation_handles_are_unique_per_turn_and_scoped_by_provider() {
         skill_name: None,
         skill_names: Vec::new(),
         working_directory: None,
+        reasoning_effort: None,
         extra: serde_json::Value::Null,
     };
     let prepare = || {
@@ -1237,6 +1239,7 @@ fn the_cli_permission_denylist_is_shared_by_every_native_surface() {
                 skill_name: None,
                 skill_names: Vec::new(),
                 working_directory: None,
+                reasoning_effort: None,
                 extra: serde_json::Value::Null,
             },
             &runtime.descriptor(),
@@ -1304,6 +1307,7 @@ fn the_execution_router_resolves_streams_activity_and_honours_stop() {
         skill_name: None,
         skill_names: Vec::new(),
         working_directory: None,
+        reasoning_effort: None,
         extra: serde_json::Value::Null,
     };
 
@@ -1389,6 +1393,7 @@ fn live_stop_invokes_the_provider_cancel_hook_before_the_turn_settles() {
                 skill_name: None,
                 skill_names: Vec::new(),
                 working_directory: None,
+                reasoning_effort: None,
                 extra: serde_json::Value::Null,
             },
             AgentRunHooks {
@@ -1453,6 +1458,7 @@ fn the_router_reports_an_unregistered_provider_without_a_cli_fallback() {
                 skill_name: None,
                 skill_names: Vec::new(),
                 working_directory: None,
+                reasoning_effort: None,
                 extra: serde_json::Value::Null,
             },
             AgentRunHooks {
@@ -1705,6 +1711,7 @@ fn memory_lookup_native_boundary_chains_scoped_sqlite_results() {
                 skill_name: None,
                 skill_names: Vec::new(),
                 working_directory: None,
+                reasoning_effort: None,
                 extra: serde_json::Value::Null,
             },
             AgentRunHooks {
@@ -1811,6 +1818,7 @@ fn memory_lookup_native_boundary_chains_scoped_sqlite_results() {
             skill_name: None,
             skill_names: Vec::new(),
             working_directory: None,
+            reasoning_effort: None,
             extra: serde_json::Value::Null,
         },
         AgentRunHooks {
@@ -2003,6 +2011,7 @@ fn router_disables_lookup_for_unknown_capacity_without_aborting_turn() {
                 skill_name: None,
                 skill_names: Vec::new(),
                 working_directory: None,
+                reasoning_effort: None,
                 extra: serde_json::Value::Null,
             },
             AgentRunHooks {
@@ -2479,6 +2488,7 @@ fn router_gates_lookup_advertisement_on_trusted_workflow_permission() {
         skill_name: None,
         skill_names: Vec::new(),
         working_directory: None,
+        reasoning_effort: None,
         extra: serde_json::Value::Null,
     };
     let target = |run_id: &str| AgentExecutionTarget {

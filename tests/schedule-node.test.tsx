@@ -26,8 +26,6 @@ function renderCard(overrides: Partial<CardProps> = {}) {
     pending: false,
     error: null,
     onToggle: () => {},
-    onEdit: () => {},
-    onRemove: () => {},
     ...overrides,
   };
   return renderToStaticMarkup(
@@ -108,5 +106,12 @@ describe("ScheduleNodeCard state", () => {
     expect(
       renderCard({ schedule: { ...schedule, enabled: false, nextRunAt: null } }),
     ).toContain('aria-label="Turn the schedule on"');
+  });
+
+  test("keeps edit and remove out of the card", () => {
+    const markup = renderCard();
+    expect(markup).not.toContain('aria-label="Edit schedule"');
+    expect(markup).not.toContain('aria-label="Remove schedule"');
+    expect(markup).not.toContain("schedule-node-buttons");
   });
 });

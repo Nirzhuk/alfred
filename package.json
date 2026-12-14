@@ -13,6 +13,8 @@
     "build:dev": "node ./scripts/guard-desktop-tauri.mjs build --config src-tauri/tauri.dev.conf.json",
     "dev:frontend": "vite",
     "build:frontend": "tsc && vite build",
+    "landing:dev": "vite --config landing/vite.config.ts",
+    "landing:build": "vite build --config landing/vite.config.ts",
     "test": "bun test",
     "test:frontend": "bun test",
     "test:rust": "cargo test --locked --manifest-path src-tauri/Cargo.toml",
@@ -40,10 +42,12 @@
     "zustand": "^5.0.14"
   },
   "devDependencies": {
+    "@phosphor-icons/react": "^2.1.10",
     "@tauri-apps/cli": "^2",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.6.0",
+    "motion": "^14.14.0",
     "typescript": "~5.8.3",
     "vite": "^7.0.4"
   }

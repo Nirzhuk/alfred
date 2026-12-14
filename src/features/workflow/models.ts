@@ -1,5 +1,11 @@
 import type { AgentHarness, AgentProviderId } from "./types";
 
+export type ReasoningEffortOption = {
+  id: string;
+  label: string;
+  description: string;
+};
+
 export type ModelOption = {
   id: string;
   label: string;
@@ -8,7 +14,34 @@ export type ModelOption = {
   fastVariantId?: string;
   isFastVariant?: boolean;
   supportsFastToggle?: boolean;
+  /** Provider reasoning levels, in the provider's own order. */
+  reasoningEfforts?: ReasoningEffortOption[];
+  defaultReasoningEffort?: string | null;
 };
+
+export function reasoningEffortsFor(
+  option: ModelOption | undefined,
+): ReasoningEffortOption[] {
+  return option?.reasoningEfforts ?? [];
+}
+
+export function supportsReasoningEffort(
+  option: ModelOption | undefined,
+  effort: string | null | undefined,
+): boolean {
+  const value = effort?.trim();
+  return Boolean(
+    value && reasoningEffortsFor(option).some((item) => item.id === value),
+  );
+}
+
+/** Keep an effort only while the selected model accepts it. */
+export function reconcileReasoningEffort(
+  option: ModelOption | undefined,
+  effort: string | null | undefined,
+): string | null {
+  return supportsReasoningEffort(option, effort) ? effort!.trim() : null;
+}
 
 export function modelOptionForValue(
   catalog: ProviderModels,

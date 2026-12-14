@@ -12,6 +12,7 @@ import {
 import { useThemeStore } from "../../../settings/theme";
 import { GradientConnectionLine, GradientEdge } from "./gradient-edge";
 import { AddStepPanel } from "../add-step-panel";
+import { CanvasEffects } from "../canvas-effects";
 import { NodeSettingsModal } from "../node-settings-modal";
 import { EdgeConditionModal } from "../edge-condition-modal";
 import {
@@ -345,7 +346,8 @@ export function FlowEditor({ displayNodes, focusScheduleRequest }: Props) {
       event.preventDefault();
       event.stopPropagation();
       // The step menu (duplicate, disconnect, delete) has nothing to offer a
-      // schedule; its own controls carry edit and remove.
+      // schedule; it opens its form on click and is removed from the selection
+      // or the form.
       if (isScheduleCanvasId(node.id)) return;
       const step = node as WorkflowNode;
       setSelectedNodeId(step.id);
@@ -604,6 +606,7 @@ export function FlowEditor({ displayNodes, focusScheduleRequest }: Props) {
           color="var(--canvas-dot)"
           bgColor="transparent"
         />
+        <CanvasEffects />
         {/* One generated arrow per root the schedule starts. */}
         <ScheduleArrows
           sourceId={schedulePiece.node?.id ?? null}

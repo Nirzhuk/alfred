@@ -22,8 +22,6 @@ export type ScheduleNodeCardProps = {
   pending: boolean;
   error: string | null;
   onToggle: (enabled: boolean) => void;
-  onEdit: () => void;
-  onRemove: () => void;
 };
 
 function ScheduleMark() {
@@ -42,8 +40,6 @@ export function ScheduleNodeCard({
   pending,
   error,
   onToggle,
-  onEdit,
-  onRemove,
 }: ScheduleNodeCardProps) {
   const enabled = schedule?.enabled ?? false;
   const cron = schedule?.cron ?? null;
@@ -123,32 +119,6 @@ export function ScheduleNodeCard({
           <span className="schedule-node-hint muted">
             {pending ? "Saving…" : enabled ? "Enabled" : "Disabled"}
           </span>
-          <div className="schedule-node-buttons">
-            <button
-              type="button"
-              className="ghost schedule-node-icon-button"
-              title="Edit schedule"
-              aria-label="Edit schedule"
-              onClick={(event) => {
-                event.stopPropagation();
-                onEdit();
-              }}
-            >
-              <Icon name="pencil-simple" size={14} />
-            </button>
-            <button
-              type="button"
-              className="ghost danger schedule-node-icon-button"
-              title="Remove schedule"
-              aria-label="Remove schedule"
-              onClick={(event) => {
-                event.stopPropagation();
-                onRemove();
-              }}
-            >
-              <Icon name="trash" size={14} />
-            </button>
-          </div>
         </div>
       </div>
     </div>
@@ -189,10 +159,6 @@ export function ScheduleNode({ data }: NodeProps<ScheduleCanvasNode>) {
           enabled,
         });
       }}
-      // Both actions belong to the canvas, which owns the settings modal and
-      // the confirmation; the node only asks for them.
-      onEdit={() => window.dispatchEvent(new Event("alfred:open-schedule"))}
-      onRemove={() => window.dispatchEvent(new Event("alfred:remove-schedule"))}
     />
   );
 }

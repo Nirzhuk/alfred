@@ -5672,6 +5672,22 @@ button.primary.danger-solid:hover:not(:disabled) {
   gap: var(--space-2);
 }
 
+.agent-effort-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.agent-effort-field {
+  flex: 0 0 auto;
+  width: min(180px, 100%);
+}
+
+.agent-effort-hint {
+  flex: 1 1 auto;
+  margin: 0 0 var(--space-1);
+}
+
 .agent-fallback-controls {
   display: flex;
   flex-direction: column;
@@ -5682,6 +5698,7 @@ button.primary.danger-solid:hover:not(:disabled) {
 
 .agent-provider-field,
 .agent-harness-field,
+.agent-effort-field,
 .model-select-field {
   min-width: 0;
 }

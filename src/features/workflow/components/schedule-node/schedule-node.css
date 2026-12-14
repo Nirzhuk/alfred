@@ -52,20 +52,6 @@
   font-size: var(--text-sm);
 }
 
-.schedule-node-buttons {
-  display: flex;
-  gap: var(--space-0-5);
-}
-
-.schedule-node-icon-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: var(--control-height-compact);
-  height: var(--control-height-compact);
-  padding: 0;
-}
-
 /* Generated start arrows. They sit under the cards (negative z-index inside the
    transformed viewport) and are dashed, so they read as a different kind of
    connection from the step-to-step edges. */
